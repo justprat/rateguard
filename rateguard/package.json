@@ -1,0 +1,31 @@
+{
+  "name": "rateguard",
+  "version": "1.0.0",
+  "description": "Plug-and-play rate limiting as a service",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "nodemon src/index.js",
+    "start": "node src/index.js",
+    "test": "node --experimental-vm-modules node_modules/.bin/jest --testPathPattern=tests/",
+    "db:migrate": "prisma migrate dev",
+    "db:generate": "prisma generate"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.0.0",
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.0.0",
+    "express": "^4.18.0",
+    "ioredis": "^5.3.0",
+    "jsonwebtoken": "^9.0.0"
+  },
+  "devDependencies": {
+    "jest": "^29.0.0",
+    "nodemon": "^3.0.0",
+    "prisma": "^5.0.0",
+    "supertest": "^6.3.0"
+  },
+  "jest": {
+    "transform": {}
+  }
+}
