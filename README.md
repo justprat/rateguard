@@ -194,4 +194,4 @@ Tests are currently stubs with the structure in place. To make them live, set up
 
 ## License
 
-MIT — see LICENSE file.
+MIT — please see LICENSE file.
