@@ -172,26 +172,55 @@ One Postgres read per `/check` is cheap. Correctness matters more than saving a 
 
 ## Testing
 
+Tests run against **real Postgres and Redis instances** — the whole point of the concurrent test in `rateLimit.test.js` is proving the Lua `INCR`+`EXPIRE` script is actually atomic under real concurrent load, which a mocked Redis client can't verify.
+
+### One-time setup
+
 ```bash
 npm install
+cp .env.test.example .env.test   # defaults already point at the docker-compose test services
+npm run test:db:up               # starts throwaway Postgres (5433) + Redis (6380)
+```
+
+### Run the tests
+
+```bash
 npm test
 ```
 
-Tests are in `/tests` and cover three areas:
+This pushes `schema.prisma` to the test DB (`pretest` script) and runs Jest in-band — the suite shares one DB/Redis instance and truncates/flushes between tests, so it can't run across parallel workers.
 
-**auth.test.js** — register, login, duplicate email, missing fields
+Tear the test services down when you're done:
 
-**limiter.test.js** — create, list, delete, ownership checks (user A can't delete user B's limiter)
+```bash
+npm run test:db:down
+```
+
+### What's covered
+
+**auth.test.js** — real HTTP requests via `supertest` against the Express app (`src/app.js`):
+- Register → 201 with `token` + `apiKey` (and confirms the password is actually hashed in the DB, not stored plaintext)
+- Duplicate email rejected, missing fields rejected
+- Login success/failure, including a non-existent email
+
+**limiter.test.js**:
+- Create limiter with valid JWT, validation errors, `window > 86400` rejected
+- Missing/invalid JWT rejected
+- `GET /limiters` only returns the authenticated user's own limiters
+- `DELETE /limiters/:id` — ownership enforced (user B can't delete user A's limiter), 404 on unknown id
 
 **rateLimit.test.js** — the important ones:
-- Requests under limit → allowed
-- Request over limit → 429
-- Counter resets after window expires
-- Different targetUserIds tracked independently
-- Concurrent requests don't exceed limit (tests Lua atomicity)
+- Requests under the limit → `allowed: true`
+- Request over the limit → `429`, `allowed: false`
+- Counter resets after the window expires (waits out a real 1s window)
+- Different `targetUserId`s tracked independently
+- Missing API key / unknown `limiterId` rejected
+- **Concurrent requests don't exceed the limit** — fires 20 simultaneous `/check` calls at a limiter capped at 10 and asserts exactly 10 are allowed. This is the test that actually proves the Lua script's atomicity, not a mock standing in for Redis.
 
-Tests are currently stubs with the structure in place. To make them live, set up a test Postgres DB and Redis instance, import `supertest`, and fill in the request calls. The concurrent test is the most valuable one — it proves the race condition fix actually works under load.
+### CI
+
+In CI, replace `npm run test:db:up` with Postgres + Redis service containers (`postgres:16-alpine` on port 5433, `redis:7-alpine` on port 6380, matching `.env.test.example`), then run `npm test` as usual.
 
 ## License
 
-MIT — please see LICENSE file.
+MIT — see LICENSE file.
